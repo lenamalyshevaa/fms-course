@@ -18,8 +18,10 @@ from app.entity.enums import BaseDate, Condition, DoneFact, PointStatus, TermUni
 
 @dataclass(frozen=True, slots=True)
 class Rule:
+    """``code`` — технический ключ реализации (как id): в модели проектирования
+    его нет, номер пункта дорожной карты не часть предметной области."""
+
     code: str
-    section: str
     title: str
     condition: Condition
     term_value: int
@@ -54,7 +56,6 @@ def default_rules() -> list[Rule]:
     return [
         Rule(
             code="7.1",
-            section="7",
             title="Трудоустройство",
             condition=Condition.PATENT,
             term_value=2,
@@ -79,7 +80,6 @@ def default_rules() -> list[Rule]:
         ),
         Rule(
             code="7.2",
-            section="7",
             title="Уведомление МВД",
             condition=Condition.CONTRACT,
             term_value=2,
@@ -102,7 +102,6 @@ def default_rules() -> list[Rule]:
         ),
         Rule(
             code="10.3",
-            section="10",
             title="Регистрация по РВП",
             condition=Condition.RVP,
             term_value=7,

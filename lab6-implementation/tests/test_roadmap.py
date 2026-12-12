@@ -47,7 +47,7 @@ def test_rvp_adds_registration_with_working_days(api):
         rvp_issue_date="2026-12-01",
     )
     body = api.roadmap()
-    assert [point["rule_code"] for point in body["points"]] == ["7.1", "10.3"]
+    assert {point["rule_code"] for point in body["points"]} == {"7.1", "10.3"}
     registration = api.point(body, "10.3")
     # 01.12 + 7 рабочих дней при празднике 08.12: 02, 03, 04, 07, 09, 10, 11.
     assert registration["planned_date"] == "2026-12-11"
@@ -151,7 +151,6 @@ def test_new_rule_is_a_catalog_record(clock, calendar):
     """Новый пункт на известных данных добавляется записью каталога, без кода."""
     extra = Rule(
         code="7.9",
-        section="7",
         title="Проверочный пункт",
         condition=Condition.CONTRACT,
         term_value=30,
@@ -171,7 +170,7 @@ def test_new_rule_is_a_catalog_record(clock, calendar):
     assert "ГПХ от 05.11.2026" in point["text"]
 
 
-def test_full_map_order(api):
+def test_map_is_sorted_by_planned_date(api):
     api.put_anketa(
         contract_kind="трудовой",
         contract_date="2026-11-05",
@@ -179,12 +178,14 @@ def test_full_map_order(api):
         rvp_issue_date="2026-12-01",
     )
     body = api.roadmap()
-    assert [point["rule_code"] for point in body["points"]] == ["7.1", "7.2", "10.3"]
+    # Пункты отсортированы по плановой дате: регистрация по РВП ближе всего.
     assert [point["title"] for point in body["points"]] == [
+        "Регистрация по РВП",
         "Трудоустройство",
         "Уведомление МВД",
-        "Регистрация по РВП",
     ]
+    dates = [point["planned_date"] for point in body["points"]]
+    assert dates == sorted(dates)
 
 
 def test_citizen_repository_returns_copy(container):

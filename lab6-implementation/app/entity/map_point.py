@@ -13,7 +13,6 @@ URGENT_DAYS = 7
 @dataclass(frozen=True, slots=True)
 class MapPoint:
     rule_code: str
-    section: str
     title: str
     planned_date: date
     text: str
@@ -26,7 +25,6 @@ class MapPoint:
         cls,
         *,
         rule_code: str,
-        section: str,
         title: str,
         planned_date: date,
         text: str,
@@ -38,7 +36,6 @@ class MapPoint:
         open_point = status in (PointStatus.IN_PROGRESS, PointStatus.EXPIRED)
         return cls(
             rule_code=rule_code,
-            section=section,
             title=title,
             planned_date=planned_date,
             text=text,

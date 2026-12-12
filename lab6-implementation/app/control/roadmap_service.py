@@ -40,7 +40,6 @@ class RoadmapService:
             points.append(
                 MapPoint.create(
                     rule_code=rule.code,
-                    section=rule.section,
                     title=rule.title,
                     planned_date=planned_date,
                     text=rule.text(citizen, planned_date, status),
@@ -48,5 +47,7 @@ class RoadmapService:
                     today=today,
                 )
             )
+        # Порядок пунктов выводится из сроков: ближайший срок первым.
+        points.sort(key=lambda point: point.planned_date)
         citizen.points = points
         return points

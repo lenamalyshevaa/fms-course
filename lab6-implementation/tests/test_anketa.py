@@ -34,7 +34,7 @@ def test_repeated_save_updates_anketa(api):
         rvp_issue_date="2026-12-01",
     )
     body = api.roadmap()
-    assert [point["rule_code"] for point in body["points"]] == ["7.1", "7.2", "10.3"]
+    assert {point["rule_code"] for point in body["points"]} == {"7.1", "7.2", "10.3"}
 
 
 def test_repeated_save_without_contract_removes_it(api):
