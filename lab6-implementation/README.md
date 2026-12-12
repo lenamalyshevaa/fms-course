@@ -161,6 +161,32 @@ Swagger: <http://127.0.0.1:8080/docs>.
 | Внешнее | `Часы` | `app/entity/clock.py` (`SystemClock`, в тестах `FixedClock`) |
 | Тип данных | `ДанныеАнкеты` | `app/entity/anketa.py` |
 
+### Методы модели проектирования в коде
+
+Каждое сообщение диаграмм коммуникаций лабы 4 — метод класса-получателя с тем же смыслом.
+
+| Метод лабы 5 | Код |
+|---|---|
+| `ЭкранАнкеты.сохранитьАнкету` | `boundary/anketa.py: save_anketa` |
+| `СервисАнкет.сохранитьАнкету`, `-проверить` | `AnketaService.save`, `AnketaService._validate` |
+| `ИностранныйГражданин.обновитьАнкету` | `Citizen.update_anketa` |
+| `Патент`: «create», `обновить`, `задатьДоговор`, `/датаПервогоДоговора` | `Patent(...)`, `Patent.update`, `Patent.set_contract`, `Patent.earliest_contract_date` |
+| `Договор`, `РВП`: «create», `обновить` | `Contract(...)`, `Contract.update`, `RVP(...)`, `RVP.update` |
+| `РепозиторийАнкет.найтиГражданина`, `сохранить` | `CitizenRepository.find`, `CitizenRepository.save` |
+| `Часы.сегодня` | `Clock.today` |
+| `ЭкранКарты.запроситьДорожнуюКарту` | `boundary/roadmap.py: get_roadmap` |
+| `СервисКарты.запроситьДорожнуюКарту`, `-упорядочитьПоДате` | `RoadmapService.build`, `RoadmapService._sort_by_date` |
+| `РепозиторийПравил.правилаДля` | `RuleRepository.rules_for` |
+| `Правило.применимо`, `статус`, `текст` | `Rule.applies`, `Rule.status`, `Rule.text` |
+| `ИностранныйГражданин.соответствует`, `базаСрока`, `датаВыполнения`, `описаниеДоговоров`, `задатьКарту` | `Citizen.matches`, `base_date`, `done_date`, `contracts_text`, `set_map` |
+| `КалькуляторСроков.плановаяДата`, `-прибавитьМесяцы` | `TermCalculator.planned_date`, `TermCalculator._add_months` |
+| `Календарь.добавитьРабочиеДни` | `Calendar.add_working_days` |
+| `ПунктКарты` «create» | `MapPoint.create` |
+
+Перечисления лабы 5: `ВидДоговора` → `ContractKind`, `СтатусПункта` → `PointStatus`, `ЕдиницаСрока` →
+`TermUnit`, `БазаСрока` → `BaseDate`, `УсловиеВключения` → `Condition`, `ФактВыполнения` → `DoneFact`.
+Тип данных `ДанныеАнкеты` → `AnketaData`, `Подтверждение` → `AnketaResponse`.
+
 Сборка зависимостей — `app/container.py`. Слои не создают друг друга: сервисы получают репозитории
 и календарь через конструктор, поэтому in-memory хранилище можно заменить на БД, а
 `ProductionCalendar` — на тестовый календарь.

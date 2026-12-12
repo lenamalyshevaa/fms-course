@@ -39,9 +39,10 @@ class Rule:
             return PointStatus.DONE if done <= planned_date else PointStatus.DONE_LATE
         return PointStatus.EXPIRED if today > planned_date else PointStatus.IN_PROGRESS
 
-    def text(self, citizen: Citizen, planned_date: date, status: PointStatus) -> str:
+    def text(
+        self, citizen: Citizen, planned_date: date, status: PointStatus, done: date | None
+    ) -> str:
         """Подставить в шаблон текста плановую дату, дату выполнения и договоры."""
-        done = citizen.done_date(self.done_fact)
         return self.texts[status].format(
             plan=f"{planned_date:%d.%m.%Y}",
             done=f"{done:%d.%m.%Y}" if done else "",

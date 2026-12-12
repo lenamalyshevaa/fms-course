@@ -46,6 +46,10 @@ class Citizen:
         else:
             self.rvp.update(rvp_number, data.rvp_issue_date, data.rvp_registration_date)
 
+    def set_map(self, points: list[MapPoint]) -> None:
+        """Связать пункты карты с гражданином (лаб. 3: «каждый пункт связан с гражданином»)."""
+        self.points = list(points)
+
     def matches(self, condition: Condition) -> bool:
         """Выполнено ли условие включения пункта."""
         if condition is Condition.PATENT:

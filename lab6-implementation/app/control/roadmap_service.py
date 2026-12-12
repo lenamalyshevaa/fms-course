@@ -36,18 +36,23 @@ class RoadmapService:
         points: list[MapPoint] = []
         for rule in self._rules.rules_for(citizen):
             planned_date = self._calculator.planned_date(rule, citizen)
-            status = rule.status(citizen.done_date(rule.done_fact), planned_date, today)
+            done = citizen.done_date(rule.done_fact)
+            status = rule.status(done, planned_date, today)
             points.append(
                 MapPoint.create(
                     rule_code=rule.code,
                     title=rule.title,
                     planned_date=planned_date,
-                    text=rule.text(citizen, planned_date, status),
+                    text=rule.text(citizen, planned_date, status, done),
                     status=status,
                     today=today,
                 )
             )
-        # Порядок пунктов выводится из сроков: ближайший срок первым.
-        points.sort(key=lambda point: point.planned_date)
-        citizen.points = points
+        points = self._sort_by_date(points)
+        citizen.set_map(points)
         return points
+
+    @staticmethod
+    def _sort_by_date(points: list[MapPoint]) -> list[MapPoint]:
+        """Порядок пунктов выводится из сроков: ближайший срок первым."""
+        return sorted(points, key=lambda point: point.planned_date)

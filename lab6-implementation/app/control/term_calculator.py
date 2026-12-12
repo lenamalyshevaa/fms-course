@@ -18,7 +18,12 @@ class TermCalculator:
     def planned_date(self, rule: Rule, citizen: Citizen) -> date:
         base = citizen.base_date(rule.base)
         if rule.term_unit is TermUnit.MONTHS:
-            return add_months(base, rule.term_value)
+            return self._add_months(base, rule.term_value)
         if rule.term_unit is TermUnit.WORKING_DAYS:
             return self._calendar.add_working_days(base, rule.term_value)
         raise ValueError(f"неизвестная единица срока: {rule.term_unit}")
+
+    @staticmethod
+    def _add_months(base: date, months: int) -> date:
+        """прибавитьМесяцы: день месяца прижимается к концу короткого месяца."""
+        return add_months(base, months)
