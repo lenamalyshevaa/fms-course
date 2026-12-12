@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.entity.enums import PointStatus
+from fastapi.testclient import TestClient
+
+from app.container import build_container
+from app.entity.enums import BaseDate, Condition, DoneFact, PointStatus, TermUnit
+from app.entity.rule import Rule, default_rules
+from app.main import create_app
+from tests.conftest import Api
 
 
 def test_roadmap_requires_anketa(api):
@@ -130,22 +136,39 @@ def test_rvp_registration_expired(api):
     assert "Срок регистрации истёк" in point["text"]
 
 
-def test_points_are_saved_and_replaced(container, api):
+def test_map_is_rebuilt_and_not_stored(container, api, clock):
+    """Карта производная: статусы считаются от сегодняшнего дня и не хранятся."""
     api.put_anketa()
-    api.roadmap()
-    assert len(container.points.for_citizen("citizen-1")) == 1
-    assert len(container.citizens.find().points) == 1
-    api.roadmap()
-    assert len(container.points.for_citizen("citizen-1")) == 1
-
-
-def test_anketa_change_clears_stale_points(container, api):
-    api.put_anketa()
-    api.roadmap()
-    assert len(container.citizens.find().points) == 1
-    api.put_anketa(contract_kind="трудовой", contract_date="2026-11-05")
+    first = api.point(api.roadmap(), "7.1")
     assert container.citizens.find().points == []
-    assert container.points.for_citizen("citizen-1") == []
+    clock.set(date(2027, 1, 5))
+    second = api.point(api.roadmap(), "7.1")
+    assert first["status"] == PointStatus.IN_PROGRESS.value
+    assert second["status"] == PointStatus.EXPIRED.value
+
+
+def test_new_rule_is_a_catalog_record(clock, calendar):
+    """Новый пункт на известных данных добавляется записью каталога, без кода."""
+    extra = Rule(
+        code="7.9",
+        section="7",
+        title="Проверочный пункт",
+        condition=Condition.CONTRACT,
+        term_value=30,
+        term_unit=TermUnit.WORKING_DAYS,
+        base=BaseDate.PATENT_ISSUE,
+        done_fact=DoneFact.NONE,
+        texts={
+            PointStatus.IN_PROGRESS: "Сделать до {plan}. Договоры: {contracts}.",
+            PointStatus.EXPIRED: "Срок истёк {plan}.",
+        },
+    )
+    container = build_container(clock=clock, calendar=calendar, rules=[*default_rules(), extra])
+    api = Api(TestClient(create_app(container)))
+    api.put_anketa(contract_kind="ГПХ", contract_date="2026-11-05")
+    point = api.point(api.roadmap(), "7.9")
+    assert point["title"] == "Проверочный пункт"
+    assert "ГПХ от 05.11.2026" in point["text"]
 
 
 def test_full_map_order(api):

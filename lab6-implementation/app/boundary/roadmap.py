@@ -19,7 +19,7 @@ def get_roadmap(container: Container = Depends(get_container)) -> RoadmapRespons
         points=[
             RoadmapPointResponse(
                 rule_code=point.rule_code,
-                rule_section=point.rule_section,
+                rule_section=point.section,
                 title=point.title,
                 planned_date=point.planned_date,
                 text=point.text,
