@@ -9,11 +9,46 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
+from types import MappingProxyType
 
 from app.entity.citizen import Citizen
 from app.entity.enums import BaseDate, Condition, DoneFact, PointStatus, TermUnit
+
+# Как база срока звучит в тексте пункта: «2 месяца с даты выдачи патента».
+BASE_PHRASES: Mapping[BaseDate, str] = MappingProxyType(
+    {
+        BaseDate.PATENT_ISSUE: "с даты выдачи патента",
+        BaseDate.RVP_ISSUE: "с даты получения РВП",
+    }
+)
+
+# Формы слова для чисел: 1 месяц, 2 месяца, 5 месяцев.
+_UNIT_FORMS: Mapping[TermUnit, tuple[str, str, str]] = MappingProxyType(
+    {
+        TermUnit.MONTHS: ("месяц", "месяца", "месяцев"),
+        TermUnit.WORKING_DAYS: ("рабочий день", "рабочих дня", "рабочих дней"),
+    }
+)
+
+# Какие тексты обязательны: если выполнение подтверждается датой анкеты, пункт
+# может получить любой из четырёх статусов, иначе только «в работе» и «срок истёк».
+_ALWAYS = frozenset({PointStatus.IN_PROGRESS, PointStatus.EXPIRED})
+_ALL = frozenset(PointStatus)
+_PLACEHOLDERS = {"plan": "", "done": "", "contracts": "", "term": "", "base": ""}
+
+
+def term_text(value: int, unit: TermUnit) -> str:
+    """«2 месяца», «7 рабочих дней», «21 рабочий день»."""
+    one, few, many = _UNIT_FORMS[unit]
+    if value % 10 == 1 and value % 100 != 11:
+        form = one
+    elif value % 10 in (2, 3, 4) and value % 100 not in (12, 13, 14):
+        form = few
+    else:
+        form = many
+    return f"{value} {form}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +63,25 @@ class Rule:
     term_unit: TermUnit
     base: BaseDate
     done_fact: DoneFact
-    texts: Mapping[PointStatus, str]
+    # шаблоны не участвуют в хеше: словарь не хешируется, а правило должно хешироваться
+    texts: Mapping[PointStatus, str] = field(hash=False)
+
+    def __post_init__(self) -> None:
+        """Неполная или ошибочная запись каталога видна при запуске, а не у пользователя."""
+        required = _ALWAYS if self.done_fact is DoneFact.NONE else _ALL
+        missing = required - set(self.texts)
+        if missing:
+            names = ", ".join(sorted(status.value for status in missing))
+            raise ValueError(f"правило «{self.title}»: нет текстов для статусов: {names}")
+        for status, template in self.texts.items():
+            try:
+                template.format(**_PLACEHOLDERS)
+            except (KeyError, IndexError, ValueError) as error:
+                raise ValueError(
+                    f"правило «{self.title}»: ошибка в шаблоне для статуса «{status.value}»: {error}"
+                ) from error
+        # frozen-класс: шаблоны тоже нельзя поменять после создания правила
+        object.__setattr__(self, "texts", MappingProxyType(dict(self.texts)))
 
     def applies(self, citizen: Citizen) -> bool:
         return citizen.matches(self.condition)
@@ -47,6 +100,8 @@ class Rule:
             plan=f"{planned_date:%d.%m.%Y}",
             done=f"{done:%d.%m.%Y}" if done else "",
             contracts=citizen.contracts_text(),
+            term=term_text(self.term_value, self.term_unit),
+            base=BASE_PHRASES[self.base],
         )
 
 
@@ -65,8 +120,7 @@ def default_rules() -> list[Rule]:
             done_fact=DoneFact.CONTRACT_DATE,
             texts={
                 PointStatus.IN_PROGRESS: (
-                    "Вам необходимо трудоустроиться. Срок: до {plan} "
-                    "(2 месяца с даты выдачи патента)."
+                    "Вам необходимо трудоустроиться. Срок: до {plan} ({term} {base})."
                 ),
                 PointStatus.DONE: "Трудоустройство выполнено: договор от {done}.",
                 PointStatus.DONE_LATE: (
@@ -74,8 +128,7 @@ def default_rules() -> list[Rule]:
                     "не позднее {plan}. Договор от {done}."
                 ),
                 PointStatus.EXPIRED: (
-                    "Срок истёк: с даты выдачи патента прошло больше двух месяцев. "
-                    "Проверьте, трудоустроены ли вы."
+                    "Срок истёк {plan} ({term} {base}). Проверьте, трудоустроены ли вы."
                 ),
             },
         ),
@@ -92,12 +145,12 @@ def default_rules() -> list[Rule]:
             texts={
                 PointStatus.IN_PROGRESS: (
                     "Направить в МВД уведомление с копией договора через Госуслуги "
-                    "или по почте. Срок: до {plan}. Договоры: {contracts}. "
+                    "или по почте. Срок: до {plan} ({term} {base}). Договоры: {contracts}. "
                     "Система не подтверждает отправку: пункт остаётся напоминанием. " + _LETTER
                 ),
                 PointStatus.EXPIRED: (
-                    "Срок уведомления истёк: с даты выдачи патента прошло больше двух "
-                    "месяцев. Проверьте, направлено ли уведомление. " + _LETTER
+                    "Срок уведомления истёк {plan} ({term} {base}). "
+                    "Проверьте, направлено ли уведомление. " + _LETTER
                 ),
             },
         ),
@@ -111,8 +164,7 @@ def default_rules() -> list[Rule]:
             done_fact=DoneFact.RVP_REGISTRATION_DATE,
             texts={
                 PointStatus.IN_PROGRESS: (
-                    "Зарегистрироваться по месту проживания. Срок: 7 рабочих дней "
-                    "с даты получения РВП, до {plan}."
+                    "Зарегистрироваться по месту проживания. Срок: до {plan} ({term} {base})."
                 ),
                 PointStatus.DONE: "Регистрация выполнена: {done}.",
                 PointStatus.DONE_LATE: (
@@ -120,8 +172,8 @@ def default_rules() -> list[Rule]:
                     "не позднее {plan}. Дата регистрации: {done}."
                 ),
                 PointStatus.EXPIRED: (
-                    "Срок регистрации истёк: с даты получения РВП прошло больше "
-                    "7 рабочих дней. Проверьте, подана ли регистрация."
+                    "Срок регистрации истёк {plan} ({term} {base}). "
+                    "Проверьте, подана ли регистрация."
                 ),
             },
         ),
